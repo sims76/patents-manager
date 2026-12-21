@@ -117,6 +117,23 @@ struct StatsView: View {
             case byScope = "by_scope"
             case asOf = "as_of"
         }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            cumulativo = try? c.decode(Cumulativo.self, forKey: .cumulativo)
+            // Un array PHP vuoto arriva come [] e va trattato come dizionario vuoto.
+            byYear = try? Self.statusMap(c, .byYear)
+            byStructure = try? Self.statusMap(c, .byStructure)
+            bySector = try? Self.statusMap(c, .bySector)
+            byScope = try? Self.statusMap(c, .byScope)
+            asOf = try? c.decode(String.self, forKey: .asOf)
+        }
+
+        private static func statusMap(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) throws -> [String: StatusCounts]? {
+            if let dict = try? c.decode([String: StatusCounts].self, forKey: key) { return dict }
+            _ = try? c.decode([String].self, forKey: key) // array vuoto -> mappa vuota
+            return [:]
+        }
     }
 
     /// Riga di un istogramma per stato.
@@ -487,6 +504,21 @@ struct InventorStatsView: View {
             case byStructure = "by_structure"
             case bySector = "by_sector"
             case byRole = "by_role"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            // Un array PHP vuoto arriva come [] e va trattato come dizionario vuoto.
+            byYear = try? Self.groupMap(c, .byYear)
+            byStructure = try? Self.groupMap(c, .byStructure)
+            bySector = try? Self.groupMap(c, .bySector)
+            byRole = try? Self.groupMap(c, .byRole)
+        }
+
+        private static func groupMap(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) throws -> [String: GroupCounts]? {
+            if let dict = try? c.decode([String: GroupCounts].self, forKey: key) { return dict }
+            _ = try? c.decode([String].self, forKey: key) // array vuoto -> mappa vuota
+            return [:]
         }
     }
 

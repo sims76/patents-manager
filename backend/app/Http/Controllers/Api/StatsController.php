@@ -78,11 +78,12 @@ class StatsController extends Controller
             $this->accumulateCumulativo($patent, $asOf, $cumulativo);
         }
 
+        // (object) cast: un array PHP vuoto verrebbe serializzato come [] invece di {}
         return response()->json([
-            'by_year' => $byYear,
-            'by_sector' => $bySector,
-            'by_structure' => $byStructure,
-            'by_scope' => $byScope,
+            'by_year' => (object) $byYear,
+            'by_sector' => (object) $bySector,
+            'by_structure' => (object) $byStructure,
+            'by_scope' => (object) $byScope,
             'cumulativo' => $cumulativo,
             'as_of' => $asOf->toDateString(),
         ]);

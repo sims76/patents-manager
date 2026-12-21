@@ -67,11 +67,12 @@ class InventorStatsController extends Controller
             $sectorStats[$sector] = ['M' => $group['M'] ?? 0, 'F' => $group['F'] ?? 0, 'percent_f' => $percentFemale($group)];
         }
 
+        // (object) cast: un array PHP vuoto verrebbe serializzato come [] invece di {}
         return response()->json([
-            'by_year' => $byYear,
-            'by_structure' => $structureStats,
-            'by_sector' => $sectorStats,
-            'by_role' => $byRole,
+            'by_year' => (object) $byYear,
+            'by_structure' => (object) $structureStats,
+            'by_sector' => (object) $sectorStats,
+            'by_role' => (object) $byRole,
         ]);
     }
 
