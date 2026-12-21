@@ -88,38 +88,44 @@ final class AppStore: ObservableObject {
 
     // MARK: - Caricamento
 
+    /// Carica ogni lista in autonomia: un endpoint che fallisce non blocca le altre,
+    /// così una sezione vuota è accompagnata dal proprio messaggio d'errore.
     func loadAll() async {
         isLoading = true
         error = nil
         defer { isLoading = false }
-        do {
-            async let inv = client.fetchPage(Invention.self, path: "/api/inventions")
-            async let pat = client.fetchPage(Patent.self, path: "/api/patents")
-            async let invent = client.fetchPage(Inventor.self, path: "/api/inventors")
-            async let structList = client.fetch([Structure].self, path: "/api/structures")
-            async let appl = client.fetchPage(Applicant.self, path: "/api/applicants")
-            async let cons = client.fetchPage(Consultant.self, path: "/api/consultants")
-            async let firmList = client.fetchPage(PatentServiceFirm.self, path: "/api/patent-service-firms")
-            async let scad = client.fetchPage(Scadenza.self, path: "/api/scadenze")
-            async let stepList = client.fetch([Step].self, path: "/api/steps")
-            async let roleList = client.fetch([InventorRole].self, path: "/api/inventor-roles")
-            async let procList = client.fetch([PatentProcedure].self, path: "/api/patent-procedures")
-            async let dash = client.fetch(Dashboard.self, path: "/api/dashboard")
+        await loadList(\.inventions, Invention.self, path: "/api/inventions")
+        await loadList(\.patents, Patent.self, path: "/api/patents")
+        await loadList(\.inventors, Inventor.self, path: "/api/inventors")
+        await loadList(\.structures, Structure.self, path: "/api/structures")
+        await loadList(\.applicants, Applicant.self, path: "/api/applicants")
+        await loadList(\.consultants, Consultant.self, path: "/api/consultants")
+        await loadList(\.firms, PatentServiceFirm.self, path: "/api/patent-service-firms")
+        await loadList(\.scadenze, Scadenza.self, path: "/api/scadenze")
+        await loadList(\.steps, Step.self, path: "/api/steps")
+        await loadList(\.roles, InventorRole.self, path: "/api/inventor-roles")
+        await loadList(\.procedures, PatentProcedure.self, path: "/api/patent-procedures")
+        do { dashboard = try await client.fetch(Dashboard.self, path: "/api/dashboard") }
+        catch { self.error = "Dashboard: \(error.localizedDescription)" }
+    }
 
-            inventions = try await inv
-            patents = try await pat
-            inventors = try await invent
-            structures = try await structList
-            applicants = try await appl
-            consultants = try await cons
-            firms = try await firmList
-            scadenze = try await scad
-            steps = try await stepList
-            roles = try await roleList
-            procedures = try await procList
-            dashboard = try await dash
+    /// fetchPage per le risposte paginate, con fallback su array semplice (endpoint non paginato).
+    private func loadList<T: Decodable>(
+        _ keyPath: ReferenceWritableKeyPath<AppStore, [T]>,
+        _ type: T.Type,
+        path: String
+    ) async {
+        do {
+            self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path)
+        } catch let error as APIError {
+            if case .invalidData = error {
+                do { self[keyPath: keyPath] = try await client.fetch([T].self, path: path) }
+                catch { self.error = "\(path): \(error.localizedDescription)" }
+            } else {
+                self.error = "\(path): \(error.localizedDescription)"
+            }
         } catch {
-            self.error = error.localizedDescription
+            self.error = "\(path): \(error.localizedDescription)"
         }
     }
 

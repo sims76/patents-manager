@@ -6,6 +6,7 @@ struct InventionsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
     @State private var showCreate = false
+    @State private var loaded = false
 
     private var filtered: [Invention] {
         store.inventions.filter { $0.title.localizedCaseInsensitiveContains(search) || ($0.sector ?? "").localizedCaseInsensitiveContains(search) }
@@ -14,8 +15,16 @@ struct InventionsListView: View {
     var body: some View {
         VStack(spacing: 0) {
             toolbar
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessuna invenzione presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessuna invenzione presente" : "Nessuna invenzione caricata")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { invention in
                     NavigationLink(value: EntityLink.Target.invention(invention.id)) {
@@ -41,6 +50,10 @@ struct InventionsListView: View {
             }
         }
         .sheet(isPresented: $showCreate) { InventionFormView() }
+        .task {
+            if store.inventions.isEmpty { await store.loadAll() }
+            loaded = true
+        }
     }
 
     private var toolbar: some View {
@@ -65,6 +78,7 @@ struct PatentsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
     @State private var showCreate = false
+    @State private var loaded = false
 
     private var filtered: [Patent] {
         store.patents.filter { $0.title.localizedCaseInsensitiveContains(search) || ($0.filingNumber ?? "").localizedCaseInsensitiveContains(search) }
@@ -84,8 +98,16 @@ struct PatentsListView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
 
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessun deposito presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessun deposito presente" : "Nessun deposito caricato")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { patent in
                     NavigationLink(value: EntityLink.Target.patent(patent.id)) {
@@ -112,6 +134,10 @@ struct PatentsListView: View {
             }
         }
         .sheet(isPresented: $showCreate) { PatentFormView() }
+        .task {
+            if store.patents.isEmpty { await store.loadAll() }
+            loaded = true
+        }
     }
 }
 
@@ -120,6 +146,7 @@ struct PatentsListView: View {
 struct InventorsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
+    @State private var loaded = false
 
     private var filtered: [Inventor] {
         store.inventors.filter {
@@ -138,8 +165,16 @@ struct InventorsListView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
 
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessun inventore presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessun inventore presente" : "Nessun inventore caricato")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { inventor in
                     NavigationLink(value: EntityLink.Target.inventor(inventor.id)) {
@@ -162,6 +197,10 @@ struct InventorsListView: View {
                 }
                 .listStyle(.inset)
             }
+        }
+        .task {
+            if store.inventors.isEmpty { await store.loadAll() }
+            loaded = true
         }
     }
 }
@@ -194,6 +233,7 @@ struct StructuresListView: View {
 struct ApplicantsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
+    @State private var loaded = false
 
     private var filtered: [Applicant] {
         store.applicants.filter { $0.titolare.localizedCaseInsensitiveContains(search) }
@@ -209,8 +249,16 @@ struct ApplicantsListView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
 
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessun titolare presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessun titolare presente" : "Nessun titolare caricato")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { applicant in
                     NavigationLink(value: EntityLink.Target.applicant(applicant.id)) {
@@ -228,6 +276,10 @@ struct ApplicantsListView: View {
                 .listStyle(.inset)
             }
         }
+        .task {
+            if store.applicants.isEmpty { await store.loadAll() }
+            loaded = true
+        }
     }
 }
 
@@ -236,6 +288,7 @@ struct ApplicantsListView: View {
 struct FirmsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
+    @State private var loaded = false
 
     private var filtered: [PatentServiceFirm] {
         store.firms.filter { $0.ragioneSociale.localizedCaseInsensitiveContains(search) }
@@ -251,8 +304,16 @@ struct FirmsListView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
 
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessuno studio presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessuno studio presente" : "Nessuno studio caricato")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { firm in
                     NavigationLink(value: EntityLink.Target.firm(firm.id)) {
@@ -270,6 +331,10 @@ struct FirmsListView: View {
                 .listStyle(.inset)
             }
         }
+        .task {
+            if store.firms.isEmpty { await store.loadAll() }
+            loaded = true
+        }
     }
 }
 
@@ -278,6 +343,7 @@ struct FirmsListView: View {
 struct ConsultantsListView: View {
     @EnvironmentObject var store: AppStore
     @State private var search = ""
+    @State private var loaded = false
 
     private var filtered: [Consultant] {
         store.consultants.filter { $0.displayName.localizedCaseInsensitiveContains(search) }
@@ -293,8 +359,16 @@ struct ConsultantsListView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
 
-            if filtered.isEmpty {
-                EmptyPlaceholder(text: "Nessun consulente presente")
+            if !loaded {
+                ProgressView("Caricamento…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    EmptyPlaceholder(text: store.error == nil ? "Nessun consulente presente" : "Nessun consulente caricato")
+                    if let error = store.error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.red)
+                            .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    }
+                }
             } else {
                 List(filtered) { consultant in
                     VStack(alignment: .leading, spacing: 3) {
@@ -308,6 +382,10 @@ struct ConsultantsListView: View {
                 }
                 .listStyle(.inset)
             }
+        }
+        .task {
+            if store.consultants.isEmpty { await store.loadAll() }
+            loaded = true
         }
     }
 }
@@ -343,6 +421,9 @@ struct ScadenzeListView: View {
                 }
                 .listStyle(.inset)
             }
+        }
+        .task {
+            if store.scadenze.isEmpty { await store.loadAll() }
         }
     }
 
