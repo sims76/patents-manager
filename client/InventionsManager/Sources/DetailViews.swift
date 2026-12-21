@@ -155,7 +155,7 @@ struct StatsView: View {
     @State private var portfolioLoading = false
 
     // Dettaglio al click su una barra
-    @State private var detailTitle: String?
+    @State private var detailTitleItem: DetailTitleItem?
     @State private var detailRows: [DetailPatent] = []
     @State private var detailLoading = false
 
@@ -241,7 +241,7 @@ struct StatsView: View {
         .task { await loadStats() }
         .sheet(item: detailTitleItem) { item in
             PatentDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
-                detailTitle = nil
+                detailTitleItem = nil
             }
         }
     }
@@ -321,7 +321,7 @@ struct StatsView: View {
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
                         // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
-                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo[geo.frame(in: .local)]
+                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo.frame(in: .local)
                         let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
@@ -377,12 +377,8 @@ struct StatsView: View {
         let title: String
     }
 
-    private var detailTitleItem: DetailTitleItem? {
-        detailTitle.map { DetailTitleItem(title: $0) }
-    }
-
     private func loadDetail(dimension: String, value: String) async {
-        detailTitle = "\(value)"
+        detailTitleItem = DetailTitleItem(title: "\(value)")
         detailRows = []
         detailLoading = true
         defer { detailLoading = false }
@@ -395,7 +391,7 @@ struct StatsView: View {
             detailRows = result.patents
         } catch {
             errorText = error.localizedDescription
-            detailTitle = nil
+            detailTitleItem = nil
         }
     }
 
@@ -516,7 +512,7 @@ struct InventorStatsView: View {
     @State private var stats: InventorStat?
     @State private var errorText: String?
 
-    @State private var detailTitle: String?
+    @State private var detailTitleItem: DetailTitleItem?
     @State private var detailRows: [DetailInventor] = []
     @State private var detailLoading = false
 
@@ -583,7 +579,7 @@ struct InventorStatsView: View {
         .task { await loadStats() }
         .sheet(item: detailTitleItem) { item in
             InventorDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
-                detailTitle = nil
+                detailTitleItem = nil
             }
         }
     }
@@ -611,7 +607,7 @@ struct InventorStatsView: View {
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
                         // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
-                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo[geo.frame(in: .local)]
+                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo.frame(in: .local)
                         let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
@@ -644,12 +640,8 @@ struct InventorStatsView: View {
         let title: String
     }
 
-    private var detailTitleItem: DetailTitleItem? {
-        detailTitle.map { DetailTitleItem(title: $0) }
-    }
-
     private func loadDetail(dimension: String, value: String) async {
-        detailTitle = "\(value)"
+        detailTitleItem = DetailTitleItem(title: "\(value)")
         detailRows = []
         detailLoading = true
         defer { detailLoading = false }
@@ -662,7 +654,7 @@ struct InventorStatsView: View {
             detailRows = result.inventors
         } catch {
             errorText = error.localizedDescription
-            detailTitle = nil
+            detailTitleItem = nil
         }
     }
 
