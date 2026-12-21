@@ -5,6 +5,18 @@ import Foundation
 // I campi `let` vengono decodati in modo tollerante: la stessaEntità compare sia in
 // risposte piene (dettaglio) sia in risposte ridotte (liste, relazioni parziali).
 
+extension KeyedDecodingContainer {
+    /// MySQL serializza i boolean come 0/1 (Int): accetta sia Bool che Int.
+    func decodeBool(_ key: Key, as type: Bool.Type = Bool.self) throws -> Bool {
+        if let b = try? decode(Bool.self, forKey: key) { return b }
+        if let i = try? decode(Int.self, forKey: key) { return i != 0 }
+        throw DecodingError.typeMismatch(
+            Bool.self,
+            .init(codingPath: codingPath + [key], debugDescription: "atteso Bool o Int 0/1")
+        )
+    }
+}
+
 // MARK: - Riferimenti leggeri
 
 struct Ref: Codable, Identifiable, Hashable {
@@ -190,9 +202,9 @@ struct Invention: Codable, Identifiable, Hashable {
         sector = try c.decodeIfPresent(String.self, forKey: .sector)
         disclosureDate = try c.decodeIfPresent(String.self, forKey: .disclosureDate)
         stepId = try c.decodeIfPresent(Int.self, forKey: .stepId)
-        hasPatents = (try? c.decode(Bool.self, forKey: .hasPatents)) ?? false
+        hasPatents = (try? c.decodeBool(.hasPatents)) ?? false
         procedureName = try c.decodeIfPresent(String.self, forKey: .procedureName)
-        toBeCompleted = (try? c.decode(Bool.self, forKey: .toBeCompleted)) ?? true
+        toBeCompleted = (try? c.decodeBool(.toBeCompleted)) ?? true
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         step = try c.decodeIfPresent(Step.self, forKey: .step)
         patents = (try? c.decodeIfPresent([Patent].self, forKey: .patents)) ?? []
@@ -253,8 +265,8 @@ struct Patent: Codable, Identifiable, Hashable {
         filingDate = try c.decodeIfPresent(String.self, forKey: .filingDate)
         grantDate = try c.decodeIfPresent(String.self, forKey: .grantDate)
         withdrawDate = try c.decodeIfPresent(String.self, forKey: .withdrawDate)
-        alive = (try? c.decode(Bool.self, forKey: .alive)) ?? true
-        priority = (try? c.decode(Bool.self, forKey: .priority)) ?? false
+        alive = (try? c.decodeBool(.alive)) ?? true
+        priority = (try? c.decodeBool(.priority)) ?? false
         abstract = try c.decodeIfPresent(String.self, forKey: .abstract)
         description = try c.decodeIfPresent(String.self, forKey: .description)
         invention = try c.decodeIfPresent(Invention.self, forKey: .invention)
@@ -435,7 +447,7 @@ struct Note: Codable, Identifiable, Hashable {
         inventionId = try c.decodeIfPresent(Int.self, forKey: .inventionId)
         patentId = try c.decodeIfPresent(Int.self, forKey: .patentId)
         note = (try? c.decode(String.self, forKey: .note)) ?? ""
-        current = (try? c.decode(Bool.self, forKey: .current)) ?? true
+        current = (try? c.decodeBool(.current)) ?? true
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
     }
 }
@@ -508,8 +520,8 @@ struct Cost: Codable, Identifiable, Hashable {
         importoPagato = try c.decodeIfPresent(Double.self, forKey: .importoPagato)
         dataPagamento = try c.decodeIfPresent(String.self, forKey: .dataPagamento)
         causale = try c.decodeIfPresent(String.self, forKey: .causale)
-        affidamento = (try? c.decode(Bool.self, forKey: .affidamento)) ?? true
-        corrente = (try? c.decode(Bool.self, forKey: .corrente)) ?? true
+        affidamento = (try? c.decodeBool(.affidamento)) ?? true
+        corrente = (try? c.decodeBool(.corrente)) ?? true
         patentServiceFirmId = try c.decodeIfPresent(Int.self, forKey: .patentServiceFirmId)
         patentId = try c.decodeIfPresent(Int.self, forKey: .patentId)
         patent = try c.decodeIfPresent(LitePatent.self, forKey: .patent)
