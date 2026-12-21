@@ -239,7 +239,7 @@ struct StatsView: View {
             .padding()
         }
         .task { await loadStats() }
-        .sheet(item: detailTitleItem) { item in
+        .sheet(item: $detailTitleItem) { item in
             PatentDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
                 detailTitleItem = nil
             }
@@ -320,8 +320,8 @@ struct StatsView: View {
             GeometryReader { geo in
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
-                        // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
-                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo.frame(in: .local)
+                        // Il plot occupa tutto il chart: il frame locale e' l'area di disegno.
+                        let frame = geo.frame(in: .local)
                         let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
@@ -577,7 +577,7 @@ struct InventorStatsView: View {
             .padding()
         }
         .task { await loadStats() }
-        .sheet(item: detailTitleItem) { item in
+        .sheet(item: $detailTitleItem) { item in
             InventorDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
                 detailTitleItem = nil
             }
@@ -606,8 +606,8 @@ struct InventorStatsView: View {
             GeometryReader { geo in
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
-                        // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
-                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo.frame(in: .local)
+                        // Il plot occupa tutto il chart: il frame locale e' l'area di disegno.
+                        let frame = geo.frame(in: .local)
                         let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
