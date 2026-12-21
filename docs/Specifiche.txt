@@ -1,0 +1,274 @@
+# Specifica funzionale e dati – Inventions Manager
+
+Documento indipendente dalla piattaforma, per ricreare l'applicazione con un altro stack. Ricavato dalle migration, dai modelli, dalle route e dai controller (stato del codice attuale). Dove il codice è incoerente è indicato in [Incoerenze del codice attuale](#9-incoerenze-del-codice-attuale-da-non-riprodurre): sono difetti da correggere, non da replicare. Il controllo accessi (§8) è un requisito per le nuove implementazioni, anche se assente nel codice attuale.
+
+## 1. Scopo
+
+Gestione centralizzata del ciclo di vita di **invenzioni** e dei relativi **depositi brevettuali** (in codice: `Patent`) di un ateneo: inventori, strutture di afferenza, titolari, studi brevettuali e consulenti, costi, scadenze, note, allegati, avanzamento per fasi (step) e dashboard statistiche con export CSV.
+
+Terminologia: "Invenzione" = ideazione; "Deposito/Brevetto" = domanda di brevetto collegata a un'invenzione (una invenzione può avere più depositi, es. nazionale, PCT, estensioni).
+
+## 2. Diagramma ER
+
+```mermaid
+erDiagram
+    STRUCTURES ||--o{ INVENTORS : "afferisce (SET NULL)"
+    ROLES ||--o{ INVENTORS : "ruolo"
+    INVENTIONS }o--o{ INVENTORS : "invention_inventor (referente)"
+    STEPS ||--o{ INVENTIONS : "fase corrente (SET NULL)"
+    STEPS ||--o{ PATENTS : "fase corrente (SET NULL)"
+    INVENTIONS ||--o{ PATENTS : "ha depositi"
+    PATENT_PROCEDURES ||--o{ PATENTS : "tipologia (SET NULL)"
+    PATENT_SERVICE_FIRMS ||--o{ PATENTS : "studio (SET NULL)"
+    PATENT_SERVICE_FIRMS ||--o{ CONSULTANTS : "CASCADE"
+    PATENT_SERVICE_FIRMS ||--o{ COSTS : "CASCADE"
+    PATENTS ||--o{ COSTS : "CASCADE"
+    LOG_STEPS ||--o{ COSTS : "CASCADE"
+    INVENTIONS ||--o{ LOG_STEPS : "CASCADE"
+    PATENTS ||--o{ LOG_STEPS : "SET NULL"
+    STEPS ||--o{ LOG_STEPS : "CASCADE"
+    PATENTS ||--o{ SCADENZE : "CASCADE"
+    PATENTS }o--o{ APPLICANTS : "applicant_patent (quota, referente)"
+    INVENTIONS ||--o{ NOTES : "CASCADE"
+    PATENTS ||--o{ NOTES : "CASCADE"
+    INVENTIONS ||--o{ FILES : "CASCADE"
+```
+
+## 3. Dizionario dati
+
+Convenzioni: `id` = PK intero autoincrementale; `created_at`/`updated_at` = timestamp gestiti dall'applicazione su tutte le tabelle di dominio. Nomi di colonne in italiano/inglese misti sono mantenuti come nel DB originale.
+
+### 3.1 Anagrafiche / tabelle di lookup
+
+**steps** – fasi del processo (usate sia per invenzioni sia per depositi)
+| Campo | Tipo | Note |
+|---|---|---|
+| id | PK | |
+| step_order | int | ordine progressivo; le fasi selezionabili come "successive" sono quelle con `step_order >= ordine della fase corrente` |
+| step | text | etichetta della fase |
+
+**structures** – dipartimenti/strutture
+| id | PK | |
+|---|---|---|
+| nome | string | la struttura con nome `EXT` (case-insensitive) rappresenta gli esterni all'ateneo ed è esclusa dalle statistiche per struttura |
+| area | string | |
+
+**roles** – ruolo degli inventori: `id`, `role_name`. L'enum applicativo `inventorRoles` (non referenziato dal DB) elenca i valori attesi: PO, PA, RTD, RIC (ricercatore a tempo indeterminato), ASSEGNISTA, DOTTORANDO, TECNICO, ALTRO (altro PTA), ESTERNO.
+
+**patent_procedures** – tipologia di procedura brevettuale: `id`, `procedure_kind` (string), `procedure_name` (string). Valori di `procedure_name` con effetto sul calcolo scadenze: `nazionale`, `ITA`, `PCT` (altri valori: nessuna scadenza automatica).
+
+> Le tabelle `steps`, `structures`, `roles`, `patent_procedures` **non hanno seeder**: i valori vanno forniti/caricati a parte (vedi §9).
+
+Settori tecnologici (campo libero `inventions.sector`, validato in modifica): `Salute, Ambiente, Edilizia-Costruzioni, Automazione-Robotica, ICT, Elettronica, Energia, Altro`.
+
+### 3.2 Entità principali
+
+**inventions**
+| Campo | Tipo | Note |
+|---|---|---|
+| id | PK | |
+| title | string(255) | obbligatorio, min 5 car. |
+| description | text | obbligatoria, min 15 car. |
+| sector | string null | vedi elenco settori |
+| disclosure_date | date | obbligatoria |
+| slug | string null | identificativo univoco leggibile generato alla creazione (`uniqid()`), mostrato all'utente |
+| step_id | FK steps null | fase corrente, ON DELETE SET NULL |
+| hasPatents | bool, default false | diventa true quando si aggiunge il primo deposito |
+| procedure_name | text null | procedura prevista (testo libero) |
+| to_be_completed | bool, default true | flag "da completare" |
+| user_id | int | utente creatore (vedi anomalie) |
+
+**patents** (depositi)
+| Campo | Tipo | Note |
+|---|---|---|
+| id | PK | |
+| invention_id | FK inventions | un deposito può essere dissociato (valore NULL) |
+| tipologia_id | FK patent_procedures null | SET NULL |
+| step_id | FK steps null | fase corrente, SET NULL |
+| patent_service_firm_id | FK patent_service_firms null | studio brevettuale, SET NULL |
+| title | string(255) | obbligatorio |
+| filingNumber | string null | numero di deposito |
+| filingDate | date null | data deposito; base del calcolo scadenze e statistiche |
+| grantDate | date null | data concessione |
+| withdrawDate | date null | data abbandono/cessione |
+| alive | tinyint 0/1, default 1 | 1 = in vita |
+| priority | tinyint 0/1, default 0 | 1 = deposito di priorità (usato nelle statistiche inventori) |
+| abstract | text null | |
+| description | text | |
+
+**inventors**
+| Campo | Tipo | Note |
+|---|---|---|
+| id | PK | |
+| nome, cognome | string | obbligatori |
+| genere | string null | `M` / `F` |
+| cf | string(20) null | codice fiscale |
+| structure_id | FK structures | SET NULL; obbligatorio in form |
+| role_id | FK roles | obbligatorio in form |
+| email | string null | formato email |
+| telefono, cellulare | string null | |
+| ssd, ssd_description | string/text null | settore scientifico-disciplinare |
+
+**invention_inventor** (N:N): `id`, `invention_id` (CASCADE), `inventor_id` (CASCADE), `referente` bool default false. Per ogni invenzione al più **un** inventore referente (impostato in modo esclusivo).
+
+**applicants** (titolari): `id`, `titolare`, `indirizzo`, `cap`, `citta`, `email`, `pec` null, `telefono`, `p_iva` null, `tipo` ENUM(`Università`, `IRCCS`, `EPR`, `Ente pubblico`, `Impresa`).
+
+**applicant_patent** (N:N): `id`, `applicant_id` (CASCADE), `patent_id` (CASCADE), `quota` float (percentuale 0–100; la somma per deposito viene mostrata come "totale quote"), `referente` bool default false.
+
+**patent_service_firms** (studi brevettuali): `id`, `ragione_sociale`, `indirizzo`, `cap`, `città`, `settori` text, `p_iva` UNIQUE, `pec` UNIQUE, `email` UNIQUE.
+
+**consultants**: `id`, `nome`, `cognome`, `tel`, `email`, `mobile`, `settore` text, `patent_service_firm_id` FK (CASCADE).
+
+**costs**
+| Campo | Tipo | Note |
+|---|---|---|
+| id | PK | |
+| importo_preventivato | decimal(10,2) | obbligatorio |
+| data_preventivo | date | |
+| importo_fatturato, data_fattura, numero_fattura | null | |
+| importo_pagato, data_pagamento | null | |
+| causale | text null | |
+| affidamento | bool | true = incarico affidato allo studio |
+| corrente | bool | true = costo relativo alla fase corrente |
+| id_patent_service_firm | FK null in pratica | CASCADE |
+| id_patent | FK patents null in pratica | CASCADE; azzerato quando il costo viene "chiuso" in una fase |
+| id_log_steps | FK log_steps null | CASCADE; fase in cui il costo è stato chiuso |
+
+**log_steps** (storico fasi): `id`, `id_invenzione` FK (CASCADE), `id_patent` FK null (SET NULL), `id_step` FK (CASCADE), `note` text null, `changed_at` timestamp (default now). Ogni riga registra la fase **abbandonata** (non quella nuova) al momento del cambio.
+
+**scadenze**: `id`, `id_patent` FK (CASCADE), `data_scadenza` date, `scadenza` ENUM(`Estensione`, `Replica Search Report`, `Mantenimento`, `Nazionalizzazione`, `Altro`), `note` text null.
+
+**notes**: `id`, `invention_id` FK null, `patent_id` FK null (entrambe CASCADE; una nota è riferita a uno dei due), `note` text, `current` bool default true. Versionamento: la modifica non aggiorna la riga, ma imposta `current=false` e inserisce una nuova nota `current=true` (storico conservato). Si mostra solo la nota corrente.
+
+**files** (allegati alle invenzioni): `id`, `invention_id` FK (CASCADE), `path` string, `description` string(255) null. Il file è salvato in `files/inv_{invention_id}/{nome originale}` sul disco pubblico; l'eliminazione cancella record e file.
+
+### 3.3 Tabelle di infrastruttura (specifiche Laravel, sostituibili)
+`users` (id, name, email unique, email_verified_at, password, remember_token), `password_reset_tokens`, `sessions`, `cache`, `jobs`: riprodurle solo se servono nel nuovo stack.
+
+## 4. Regole di business
+
+1. **Creazione invenzione**: `slug` = identificativo univoco generato; `hasPatents=false`; la fase iniziale arriva dal form (`step_id`).
+2. **Cambio fase invenzione**: crea un `log_steps` con la fase *precedente*, `note` e `changed_at=now`, poi imposta la nuova `step_id`.
+3. **Cambio fase deposito**: crea un `log_steps` (`id_invenzione`, `id_patent`, fase precedente — o 1 se assente — e nota); aggiorna `step_id`; se esiste un costo `corrente=1` per il deposito, lo "chiude": `id_log_steps = log creato`, `id_patent = NULL`, `corrente = 0`.
+4. **Durata fasi** (scheda invenzione): per ogni `log_steps` ordinato per `created_at`, durata = giorni tra l'inizio della fase e l'inizio della successiva (o oggi); formattata "N giorno/i" se < 60 giorni, altrimenti "round(giorni/30) mesi". La fase corrente dura da `created_at` dell'ultimo log (o creazione record) a oggi.
+5. **Aggiunta deposito a invenzione**: crea il deposito e imposta `hasPatents=true`. Alla **creazione di ogni deposito** vengono generate automaticamente le scadenze (vedi sotto).
+6. **Dissociazione deposito**: `invention_id` impostato a NULL (il deposito non viene cancellato).
+7. **Scadenze automatiche** (in base a `patent_procedures.procedure_name` e `filingDate`):
+   - `nazionale` o `ITA`: "Estensione" a +12 mesi; "Replica Search Report" a +21 mesi; 16 "Mantenimento" per gli anni da 4 a 19 (data = deposito + N anni, fine mese).
+   - `PCT`: "Nazionalizzazione" a +18 mesi.
+   - Se in modifica `filingDate` cambia, **tutte** le scadenze del deposito sono cancellate e ricalcolate (comprese quelle manuali).
+   - Scadenze manuali aggiungibili (data, tipo, note).
+8. **Prossima scadenza** per deposito = la prima con `data_scadenza > oggi`; annualità mostrata = `|anni tra scadenza e deposito − 1|`.
+9. **Referente invenzione**: aggiornando il referente, quello precedente viene azzerato prima di impostare il nuovo.
+10. **Aggiunta inventore a invenzione**: (a) per `inventor_id` esistente, rifiuta se già associato; (b) altrimenti cerca per nome+cognome e associa; (c) altrimenti, se richiesto, crea il nuovo inventore e lo associa con il flag `referente`.
+11. **Costi**: se `affidamento` è falso, vengono azzerati studio, importo fatturato, data e numero fattura.
+12. **Titolari**: associazione a un deposito con quota 0–100 e flag referente.
+13. **Autocomplete inventori**: ricerca LIKE su nome o cognome, restituisce `{id, value: "Cognome Nome"}`.
+
+## 5. Funzioni offerte agli utenti
+
+| Area | Funzioni |
+|---|---|
+| Invenzioni | elenco; elenco per settore; creazione; scheda dettaglio (inventori, depositi con tipologia/fase/costi, fasi passate con durate, prossime scadenze, nota corrente, allegati); modifica; cancellazione (cascade su pivot, log, note, file); aggiungi/rimuovi inventore; cambia referente; cambia fase; aggiungi deposito; dissocia deposito |
+| Depositi | elenco; elenco per settore (dell'invenzione); creazione; scheda (fase, tipologia, studio, scadenze, costo corrente, titolari e totale quote, nota corrente); modifica (ricalcolo scadenze); cambio fase; aggiungi titolare; aggiungi scadenza. La cancellazione è prevista dalla route ma **non implementata** |
+| Inventori | elenco; creazione; scheda; modifica; cancellazione; autocomplete; creazione e associazione al volo a un'invenzione |
+| Strutture | elenco; elenco invenzioni di una struttura (invenzioni distinte dei suoi inventori) |
+| Titolari | CRUD completo |
+| Studi brevettuali | CRUD completo |
+| Consulenti | CRUD completo |
+| Costi | elenco; creazione; dettaglio; modifica (sempre in contesto di un deposito) |
+| Scadenze | vista delle scadenze del **mese corrente** e del **mese successivo** per depositi con `alive=1` |
+| Attività correnti | una riga per ogni invenzione senza depositi (fase corrente) e per ogni deposito (fase corrente), con "tempo trascorso" in giorni dall'ultimo cambio fase (o dalla creazione), ordinate per data crescente |
+| Note | crea nota (su invenzione o deposito); aggiorna nota (versionata) |
+| Allegati | upload (con descrizione) e cancellazione, legati all'invenzione |
+| Dashboard depositi | grafici, tabelle e CSV (vedi §6) |
+| Dashboard inventori | statistiche di genere (vedi §6) |
+| Pagine | home, about, contatti |
+
+Le liste usano tabelle interattive lato client (ordinamento, filtro, paginazione); i dati sono caricati per intero.
+
+## 6. Statistiche
+
+### 6.1 Classificazione di un deposito (grafici stacked)
+- `inactive` se `alive != 1` oppure `withdrawDate` valorizzata;
+- altrimenti `granted` se `grantDate` valorizzata;
+- altrimenti `pending`.
+
+Raggruppamenti: per anno di `filingDate`; per `invention.sector` (null → `N/A`); per struttura.
+
+### 6.2 Attribuzione per struttura
+Strutture del deposito = strutture distinte degli inventori dell'invenzione, escluse quelle di nome `EXT`. Se ce ne sono *n*, ciascuna riceve quota `1/n` (depositi senza strutture interne sono ignorati). I totali frazionari sono arrotondati al decimo con il metodo del **resto maggiore** (floor ai decimi + distribuzione delle unità mancanti alle chiavi con resto più alto, a parità ordine alfabetico della chiave) in modo da preservare il totale.
+
+### 6.3 Tabella annuale (per anno Y dal primo anno di deposito all'anno corrente; cutoff = 31/12/Y)
+Considerando solo i depositi con `filingDate <= cutoff`:
+- **Totale cumulativo**: numero di depositi;
+- **Depositi anno**: quelli con `filingDate` in Y;
+- **Abbandonati**: `withdrawDate <= cutoff`;
+- **Attivi in portafoglio**: gli altri (nessun ritiro entro il cutoff);
+- **Concessi (anno)**: attivi con `grantDate` in Y;
+- **Pending**: attivi senza `grantDate` o con `grantDate > cutoff`.
+
+### 6.4 Statistiche a data selezionata (default 31/12 anno corrente)
+Cumulativi (depositi, concessi `grantDate<=data`, abbandonati) e dell'anno solare (depositi, concessi, abbandonati, attivi, pending, portafoglio). Un deposito è abbandonato se `withdrawDate <= data`, oppure se `alive != 1`, `withdrawDate` nulla e già depositato.
+
+### 6.5 Filtro elenco depositi
+Parametri opzionali combinabili: `year` (anno di deposito), `sector`, `structure_id` (inventori dell'invenzione con quella struttura), `alive_at_year` (depositato entro il 31/12 di quell'anno e non ritirato a quella data).
+
+### 6.6 Export CSV
+`statistiche_brevetti.csv` (tabella annuale), `dashboard_brevetti_dettaglio.csv` (elenco filtrato), `quote_depositi_per_struttura_e_anno.csv`, `quote_depositi_attivi_per_struttura_e_anno.csv`, `depositi_attivi_per_settore_e_anno.csv` (righe con riga finale "Totale Ateneo").
+
+### 6.7 Dashboard inventori
+Solo inventori con `genere` M o F. Conteggi M/F per: anno del primo deposito con `priority=1` (min `filingDate` tra i depositi prioritari delle loro invenzioni); struttura (`N/A` se assente); settore (settori distinti dei depositi prioritari); ruolo. Per struttura e settore: `% F/M = round(F/M*100, 1)` (0 se M=0).
+
+## 7. Interfaccia (endpoint logici)
+
+Le route attuali sono pagine server-rendered; in una nuova implementazione corrispondono a queste risorse.
+
+- `/` home, `/about`, `/contact`
+- `/inventions` (list), `/inventions/new`, `/inventions/{id}` (+ `/edit`, delete), `/inventions/sector?sector=`; azioni: `add-inventor`, `remove-inventor/{inventor}`, `update-referente`, `update-step`, `add-patent`, `dissociate-patent/{patent}`
+- `/patents` (list, new, show, edit, `/sector?sector=`); azioni: `update-step`, `add-applicant`, `add-scadenza`
+- `/inventors` (CRUD) + `/inventorsapi/autocomplete?term=` + `/inventors/store-and-attach/{invention}`
+- `/patent_service_firms`, `/consultants`, `/applicants` (CRUD)
+- `/costs` (list, store, show, edit/update)
+- `/scadenze`, `/activities`, `/structures`, `/structures/{id}/inventions`
+- `/notes/new`, `/notes/{id}` (PATCH), `/files/{invention}` (POST), `/files/{id}` (DELETE)
+- `/dashboard/patents`, `/stats`, `/stats/csv`, `/stats/structure-year/csv`, `/stats/alive-structure-year/csv`, `/stats/active-sector-year/csv`, `/filter`, `/filter/csv`; `/dashboard/inventors/stats`, `/dashboard/inventors/filter`
+
+## 8. Autenticazione e autorizzazione
+
+**Stato dell'implementazione Laravel attuale:** il login non è implementato (nessun middleware di autenticazione, nessuna route di login, nessuna distinzione di permessi; la tabella `roles` classifica gli *inventori*, non gli utenti). **Le nuove implementazioni devono invece prevederlo**, secondo i requisiti seguenti.
+
+### 8.1 Requisiti (decisi dal committente)
+
+- Accesso tramite **login** (email + password, password con hash robusto, sessione, logout, reset password).
+- Due tipi di utente:
+
+| Profilo | Permessi |
+|---|---|
+| **manager** | Gestione completa dei dati: creazione, modifica, cancellazione di tutte le entità (§3), cambio fase, gestione costi, scadenze, note, upload/cancellazione allegati, associazioni (inventori, titolari). Consultazione di tutto, comprese dashboard ed export CSV |
+| **viewer** | Sola lettura: elenchi, schede di dettaglio, dashboard, scadenze, attività correnti, download/consultazione allegati ed export CSV. Nessuna operazione di scrittura; nell'interfaccia i comandi di modifica non vengono mostrati e il server rifiuta comunque le richieste di scrittura (HTTP 403) |
+
+- Alcune parti dell'applicazione saranno **pubbliche** (accessibili senza login). **Non ancora definite**: vanno specificate in seguito. Fino ad allora, tutto ciò che non è esplicitamente pubblico richiede login; la pagina di login è l'unica eccezione.
+
+### 8.2 Indicazioni di implementazione
+
+- L'utente ha un attributo `role` ∈ {`manager`, `viewer`} (obbligatorio) da aggiungere alla tabella `users` (§3.3). Il ruolo va verificato **lato server** su ogni endpoint; la regola generale è: metodi di lettura (GET) → manager e viewer; scritture (POST/PUT/PATCH/DELETE) → solo manager.
+- Non confondere `users.role` con `roles` (ruolo accademico degli inventori, §3.1).
+- Gestione degli utenti (creazione, assegnazione del profilo, disattivazione): da definire; come minimo il manager deve poterla svolgere o va previsto un utente amministratore iniziale (seed).
+- Tracciamento dell'utente che crea un'invenzione (`inventions.user_id` → `users.id`), valorizzato automaticamente.
+- Predisporre un meccanismo per marcare singole route/pagine come pubbliche (es. elenco di route pubbliche configurabile) per accogliere la definizione futura.
+
+## 9. Incoerenze del codice attuale (da NON riprodurre)
+
+Frutto dello sviluppo stratificato nel tempo. Nelle nuove implementazioni vanno **risolte**, non replicate: lo schema di riferimento è quello del §3, normalizzato e coerente (tipi corretti, FK dichiarate, campi opzionali nullable, nessuna tabella duplicata o inesistente). L'elenco serve a riconoscere cosa leggere con cautela nel codice Laravel.
+
+1. **Nessun seed** per `steps`, `structures`, `roles`, `patent_procedures`: il set di fasi, strutture, ruoli e procedure (con `procedure_name` = `nazionale`/`ITA`/`PCT`) va definito con l'utente e caricato come dati iniziali.
+2. `inventions.step_id` è referenziato da una migration ma la colonna non è creata in nessuna migration (nel DB esistente è presente); `inventions.status` è stata rimossa.
+3. `inventors.role_id` è `string` nella migration ma funge da FK a `roles.id`; la FK su `structure_id` è dichiarata in `create_inventors_table` prima che la colonna esista (viene aggiunta da una migration separata).
+4. `invention_inventor` è creata due volte (2023 e 2024) con definizioni diverse; vale quella con `invention_id`, `inventor_id`, `referente`.
+5. `inventions.user_id` è NOT NULL ma non viene valorizzato alla creazione; `Invention::user()` e `Patent::user()` puntano a una classe `App\User` inesistente.
+6. `patents`: `filingDate`, `grantDate`, `withdrawDate`, `filingNumber` risultano NOT NULL nella migration, ma l'app le tratta come opzionali; la relazione `Patent::inventors` usa una tabella `inventor_patent` che non esiste (gli inventori di un deposito derivano dall'invenzione).
+7. `PatentsController::store` non salva `invention_id`; `PatentsController::destroy` è vuoto.
+8. Il controllo `CostController::update` valida `causalen` (refuso per `causale`).
+9. Nelle statistiche la definizione di "abbandonato" differisce tra §6.3 (solo `withdrawDate`) e §6.4 (considera anche `alive != 1`): nella nuova implementazione adottare **un solo criterio** (da confermare con il committente) e applicarlo ovunque.
+10. Le liste caricano tutti i record senza paginazione server-side; la cancellazione delle invenzioni è "a cascata" senza conferma lato dati.
