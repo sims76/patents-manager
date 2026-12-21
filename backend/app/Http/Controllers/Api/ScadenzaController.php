@@ -44,7 +44,7 @@ class ScadenzaController extends Controller
             $query->where('id_patent', $request->integer('patent_id'));
         }
 
-        return response()->json($query->orderBy('data_scadenza')->paginate(100));
+        return response()->json($query->orderBy('data_scadenza')->get());
     }
 
     public function store(Request $request): JsonResponse

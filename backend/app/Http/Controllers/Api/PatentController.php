@@ -28,7 +28,7 @@ class PatentController extends Controller
             $query->whereHas('invention', fn ($q) => $q->where('sector', $request->query('sector')));
         }
 
-        return response()->json($query->latest('filingDate')->paginate(50));
+        return response()->json($query->latest('filingDate')->get());
     }
 
     public function show(Request $request, Patent $patent): JsonResponse

@@ -22,7 +22,7 @@ class ApplicantController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(Applicant::query()->orderBy('titolare')->paginate(100));
+        return response()->json(Applicant::query()->orderBy('titolare')->get());
     }
 
     public function show(Applicant $applicant): JsonResponse

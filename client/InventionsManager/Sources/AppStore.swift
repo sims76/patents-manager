@@ -109,17 +109,17 @@ final class AppStore: ObservableObject {
         catch { self.error = "Dashboard: \(error.localizedDescription)" }
     }
 
-    /// fetchPage per le risposte paginate, con fallback su array semplice (endpoint non paginato).
+    /// fetch per array semplice, con fallback su fetchPage (risposte paginate).
     private func loadList<T: Decodable>(
         _ keyPath: ReferenceWritableKeyPath<AppStore, [T]>,
         _ type: T.Type,
         path: String
     ) async {
         do {
-            self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path)
+            self[keyPath: keyPath] = try await client.fetch([T].self, path: path)
         } catch let error as APIError {
             if case .invalidData = error {
-                do { self[keyPath: keyPath] = try await client.fetch([T].self, path: path) }
+                do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
                 catch { self.error = "\(path): \(error.localizedDescription)" }
             } else {
                 self.error = "\(path): \(error.localizedDescription)"

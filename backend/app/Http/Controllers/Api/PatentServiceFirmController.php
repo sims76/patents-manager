@@ -21,7 +21,7 @@ class PatentServiceFirmController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(PatentServiceFirm::query()->orderBy('ragione_sociale')->paginate(100));
+        return response()->json(PatentServiceFirm::query()->orderBy('ragione_sociale')->get());
     }
 
     public function show(PatentServiceFirm $firm): JsonResponse

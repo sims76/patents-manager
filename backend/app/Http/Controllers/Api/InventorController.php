@@ -20,7 +20,7 @@ class InventorController extends Controller
                 ->orWhere('cognome', 'like', "%{$term}%"));
         }
 
-        return response()->json($query->orderBy('cognome')->paginate(50));
+        return response()->json($query->orderBy('cognome')->get());
     }
 
     /**

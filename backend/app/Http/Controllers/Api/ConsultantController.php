@@ -20,7 +20,7 @@ class ConsultantController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(Consultant::query()->with('firm')->orderBy('cognome')->paginate(100));
+        return response()->json(Consultant::query()->with('firm')->orderBy('cognome')->get());
     }
 
     public function show(Consultant $consultant): JsonResponse

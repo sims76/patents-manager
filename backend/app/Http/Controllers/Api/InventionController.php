@@ -17,7 +17,7 @@ class InventionController extends Controller
             $query->where('sector', $request->query('sector'));
         }
 
-        return response()->json($query->latest()->paginate(50));
+        return response()->json($query->latest()->get());
     }
 
     public function show(Request $request, Invention $invention): JsonResponse
