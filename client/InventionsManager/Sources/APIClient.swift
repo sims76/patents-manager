@@ -34,8 +34,8 @@ final class APIClient {
     }
 
     var token: String? {
-        get { UserDefaults.standard.string(forKey: tokenKey) }
-        set { UserDefaults.standard.set(newValue, forKey: tokenKey) }
+        get { UserDefaults.standard.string(forKey: Self.tokenKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.tokenKey) }
     }
 
     // MARK: - Auth

@@ -125,7 +125,8 @@ struct PatentFormView: View {
 
             HStack {
                 Text("Data deposito")
-                DatePicker("", selection: $filingDate, displayedComponents: .date).labels().hidden()
+                DatePicker("", selection: $filingDate, displayedComponents: .date)
+                    .labelsHidden()
             }
 
             Toggle("Deposito di priorità", isOn: $priority)

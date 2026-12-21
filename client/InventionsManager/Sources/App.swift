@@ -160,7 +160,7 @@ struct MainView: View {
         NavigationSplitView {
             SidebarView(route: $route)
         } detail: {
-            NavigationStack(path: $route) {
+            NavigationStack {
                 Group {
                     switch route ?? .dashboard {
                     case .dashboard: DashboardView()

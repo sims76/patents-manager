@@ -239,7 +239,7 @@ struct StatsView: View {
             .padding()
         }
         .task { await loadStats() }
-        .sheet(item: $detailTitleItem) { item in
+        .sheet(item: detailTitleItem) { item in
             PatentDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
                 detailTitle = nil
             }
@@ -320,8 +320,9 @@ struct StatsView: View {
             GeometryReader { geo in
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
-                        guard let plotFrame = proxy.plotFrame.map({ geo[$0] }) else { return }
-                        let x = location.x - plotFrame.origin.x
+                        // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
+                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo[geo.frame(in: .local)]
+                        let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
                     }
@@ -580,7 +581,7 @@ struct InventorStatsView: View {
             .padding()
         }
         .task { await loadStats() }
-        .sheet(item: $detailTitleItem) { item in
+        .sheet(item: detailTitleItem) { item in
             InventorDetailSheet(title: item.title, rows: detailRows, loading: detailLoading) {
                 detailTitle = nil
             }
@@ -609,8 +610,9 @@ struct InventorStatsView: View {
             GeometryReader { geo in
                 Rectangle().fill(.clear).contentShape(Rectangle())
                     .onTapGesture { location in
-                        guard let plotFrame = proxy.plotFrame.map({ geo[$0] }) else { return }
-                        let x = location.x - plotFrame.origin.x
+                        // plotFrame richiede macOS 14; fallback sul frame locale (il plot occupa tutto il chart).
+                        let frame = proxy.plotFrame.map { geo[$0] } ?? geo[geo.frame(in: .local)]
+                        let x = location.x - frame.origin.x
                         guard let label: String = proxy.value(atX: x) else { return }
                         Task { await loadDetail(dimension: dimension, value: label) }
                     }
@@ -840,8 +842,8 @@ struct PatentDetailView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
-                            if letinvention = patent.invention {
-                                DetailRow(label: "Invenzione", value:invention.title)
+                            if let invention = patent.invention {
+                                DetailRow(label: "Invenzione", value: invention.title)
                             }
                             DetailRow(label: "Numero deposito", value: patent.filingNumber ?? "—")
                             DetailRow(label: "Data deposito", value: Fmt.date(patent.filingDate))
@@ -859,8 +861,8 @@ struct PatentDetailView: View {
                         }
 
                         SectionHeader(title: "Invenzione", systemImage: "lightbulb")
-                        if letinvention = patent.invention {
-                            EntityLink(target: .invention(invention.id), title:invention.title, icon: "lightbulb.fill")
+                        if let invention = patent.invention {
+                            EntityLink(target: .invention(invention.id), title: invention.title, icon: "lightbulb.fill")
                                 .pmCard()
                         } else {
                             Text("Nessuna invenzione associata.").foregroundStyle(Theme.gray)
@@ -1055,10 +1057,12 @@ struct StructureDetailView: View {
         .navigationTitle(structure?.nome ?? "Struttura")
         .task {
             do {
-                structure = store.structures.first { $0.id == id }
-                if structure == nil {
-                    structure = try await APIClient.shared.fetch(Structure.self, path: "/api/structures")
-                        .first { $0.id == id }
+                let cached = store.structures.first { $0.id == id }
+                if let cached {
+                    structure = cached
+                } else {
+                    let list = try await APIClient.shared.fetch([Structure].self, path: "/api/structures")
+                    structure = list.first { $0.id == id }
                 }
                 connections = try await store.structureConnections(id: id)
             } catch { errorText = error.localizedDescription }
@@ -1129,7 +1133,12 @@ struct ApplicantDetailView: View {
         .navigationTitle(applicant?.titolare ?? "Titolare")
         .task {
             do {
-                applicant = store.applicants.first { $0.id == id } ?? try await APIClient.shared.fetch(Applicant.self, path: "/api/applicants/\(id)")
+                let cachedApplicant = store.applicants.first { $0.id == id }
+                if let cachedApplicant {
+                    applicant = cachedApplicant
+                } else {
+                    applicant = try await APIClient.shared.fetch(Applicant.self, path: "/api/applicants/\(id)")
+                }
                 connections = try await store.applicantConnections(id: id)
             } catch { errorText = error.localizedDescription }
         }
@@ -1191,7 +1200,12 @@ struct FirmDetailView: View {
         .navigationTitle(firm?.ragioneSociale ?? "Studio")
         .task {
             do {
-                firm = store.firms.first { $0.id == id } ?? try await APIClient.shared.fetch(PatentServiceFirm.self, path: "/api/patent-service-firms/\(id)")
+                let cachedFirm = store.firms.first { $0.id == id }
+                if let cachedFirm {
+                    firm = cachedFirm
+                } else {
+                    firm = try await APIClient.shared.fetch(PatentServiceFirm.self, path: "/api/patent-service-firms/\(id)")
+                }
             } catch { errorText = error.localizedDescription }
         }
     }
