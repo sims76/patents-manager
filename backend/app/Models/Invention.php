@@ -57,7 +57,7 @@ class Invention extends Model
 
     public function logSteps()
     {
-        return $this->hasMany(LogStep::class);
+        return $this->hasMany(LogStep::class, 'id_invenzione');
     }
 
     public function notes()
