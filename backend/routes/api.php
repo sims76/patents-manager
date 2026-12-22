@@ -27,7 +27,7 @@ use App\Http\Controllers\Api\StructureController;
 use App\Http\Controllers\Api\StructureInventionsController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('login', [AuthController::class, 'login']);
+Route::post('login', [AuthController::class, 'login'])->name('api.login');
 
 Route::middleware(['auth:sanctum'])->group(function (): void {
     Route::get('me', [AuthController::class, 'me']);

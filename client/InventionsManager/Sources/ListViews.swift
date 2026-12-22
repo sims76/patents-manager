@@ -355,7 +355,7 @@ struct ConsultantsListView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
                 TextField("Cerca consulente…", text: $search).textFieldStyle(.roundedBorder)
                 Spacer()
-                Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+                Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
             }
             .padding(.horizontal).padding(.vertical, 10)
 

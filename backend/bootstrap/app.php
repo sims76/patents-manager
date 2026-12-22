@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
         ]);
+        // Le API rispondono con 401 JSON quando la sessione non e' valida,
+        // invece del redirect alla rotta web 'login' (inesistente in un'app API-only).
+        $middleware->redirectGuestsTo(fn () => route('api.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
