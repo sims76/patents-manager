@@ -113,11 +113,25 @@ final class APIClient {
         query: [String: String] = [:],
         authenticated: Bool = true
     ) async throws -> Data {
-        guard var components = URLComponents(url: Self.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
+        // Separa query string.eventuale dal path: appendingPathComponent codificherebbe il "?".
+        var pathWithQuery = path
+        var inlineQuery: [String: String] = [:]
+        if let qStart = pathWithQuery.firstIndex(of: "?") {
+            let pairString = pathWithQuery[index(after: qStart)...]
+            pathWithQuery = String(pathWithQuery[..<qStart])
+            for pair in pairString.split(separator: "&") {
+                let kv = pair.split(separator: "=", maxSplits: 1)
+                if kv.count == 2 { inlineQuery[String(kv[0])] = String(kv[1]) }
+            }
+        }
+
+        guard var components = URLComponents(url: Self.baseURL, resolvingAgainstBaseURL: false) else {
             throw APIError.invalidURL
         }
-        if !query.isEmpty {
-            components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        components.path = (components.path + pathWithQuery).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let allQuery = query.merging(inlineQuery) { new, _ in new }
+        if !allQuery.isEmpty {
+            components.queryItems = allQuery.map { URLQueryItem(name: $0.key, value: $0.value) }
         }
         guard let url = components.url else { throw APIError.invalidURL }
 
