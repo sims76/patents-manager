@@ -136,9 +136,6 @@ final class AppStore: ObservableObject {
             do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
             catch { self.error = "\(path): \(error.localizedDescription)" }
         }
-            // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
-            self.error = nil
-        }
     }
 
     func loadDashboard() async {
