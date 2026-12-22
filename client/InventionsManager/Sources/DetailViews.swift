@@ -75,7 +75,7 @@ struct DashboardView: View {
             }
             .padding()
         }
-        .task { await store.loadDashboard() }
+        .task { store.loadDashboard() }
     }
 }
 
