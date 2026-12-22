@@ -14,8 +14,6 @@ class DashboardController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $request->user()->loadMissing('roles');
-
         return response()->json([
             'upcoming_scadenze' => app(ScadenzaController::class)->upcoming($request)->getData(true),
             'activity' => app(ActivityController::class)->index($request)->getData(true),
