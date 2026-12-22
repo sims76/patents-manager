@@ -128,7 +128,10 @@ final class APIClient {
         guard var components = URLComponents(url: Self.baseURL, resolvingAgainstBaseURL: false) else {
             throw APIError.invalidURL
         }
-        components.path = (components.path + pathWithQuery).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        // baseURL non ha path, ma il trim va fatto prima della concatenazione, non sulla somma.
+        let basePath = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let trimmedPath = pathWithQuery.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        components.path = "/" + [basePath, trimmedPath].filter { !$0.isEmpty }.joined(separator: "/")
         let allQuery = query.merging(inlineQuery) { new, _ in new }
         if !allQuery.isEmpty {
             components.queryItems = allQuery.map { URLQueryItem(name: $0.key, value: $0.value) }
