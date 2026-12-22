@@ -117,7 +117,7 @@ final class APIClient {
         var pathWithQuery = path
         var inlineQuery: [String: String] = [:]
         if let qStart = pathWithQuery.firstIndex(of: "?") {
-            let pairString = pathWithQuery[index(after: qStart)...]
+            let pairString = pathWithQuery[pathWithQuery.index(after: qStart)...]
             pathWithQuery = String(pathWithQuery[..<qStart])
             for pair in pairString.split(separator: "&") {
                 let kv = pair.split(separator: "=", maxSplits: 1)
