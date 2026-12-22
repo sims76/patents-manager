@@ -276,7 +276,7 @@ struct StatsView: View {
                     displayedComponents: .date
                 )
                 .datePickerStyle(.compact)
-                .onChange(of: portfolioDate) { _, _ in
+                .onChange(of: portfolioDate) { _ in
                     Task { await loadPortfolio() }
                 }
                 Button {

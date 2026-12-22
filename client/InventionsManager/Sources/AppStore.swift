@@ -127,11 +127,15 @@ final class AppStore: ObservableObject {
         do {
             let items = try await client.fetch([T].self, path: path)
             self[keyPath: keyPath] = items
-        } catch let error as APIError {
+        } catch {
+            if (error as? CancellationError) != nil {
+                // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
+                return
+            }
             // Un array che non si decodifica puo' essere una risposta paginata: riprova.
             do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
             catch { self.error = "\(path): \(error.localizedDescription)" }
-        } catch {
+        }
             // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
             self.error = nil
         }
