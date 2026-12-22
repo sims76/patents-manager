@@ -144,6 +144,8 @@ final class AppStore: ObservableObject {
     ) async {
         do {
             let items = try await client.fetch([T].self, path: path)
+            // Log temporaneo: diagnostica sul Mac di quali risposte si tratta.
+            print("[loadList] \(path): \(items.count) elementi")
             self[keyPath: keyPath] = items
         } catch is CancellationError {
             // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
