@@ -269,9 +269,16 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Portfolio a data selezionata", systemImage: "calendar.badge.clock")
             HStack(spacing: 10) {
-                DatePicker("Data", selection: $portfolioDate, displayedComponents: .date)
-                    .datePickerStyle(.compact)
-                    .labelsHidden()
+                DatePicker(
+                    "Data",
+                    selection: $portfolioDate,
+                    in: Date.distantPast...Date(),
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.compact)
+                .onChange(of: portfolioDate) { _, _ in
+                    Task { await loadPortfolio() }
+                }
                 Button {
                     Task { await loadPortfolio() }
                 } label: {

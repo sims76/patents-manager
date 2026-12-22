@@ -188,6 +188,14 @@ struct MainView: View {
                     }
                 }
                 .navigationTitle((route ?? .dashboard).title)
+                .task {
+                    // Caricamento iniziale agganciato alla navigazione principale (stabile):
+                    // i .task delle singole viste verrebbero cancellati al cambio sezione,
+                    // lasciando le liste vuote con errore "canceled".
+                    if store.inventions.isEmpty || store.patents.isEmpty || store.inventors.isEmpty {
+                        await store.loadAll()
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button(action: { Task { await store.logout() } }) {

@@ -36,6 +36,10 @@ final class AppStore: ObservableObject {
 
     private let client = APIClient.shared
 
+    /// Evita caricamenti concorrenti ripetuti (una vista che appare e scompare
+    /// durante l'avvio puo' annullare il caricamento in corso).
+    private var isBooting = false
+
     init() {
         if client.token != nil {
             Task { await restoreSession() }
@@ -90,10 +94,15 @@ final class AppStore: ObservableObject {
 
     /// Carica ogni lista in autonomia: un endpoint che fallisce non blocca le altre,
     /// così una sezione vuota è accompagnata dal proprio messaggio d'errore.
-    func loadAll() async {
+    func loadAll(force: Bool = false) async {
+        // Un secondo caricamento concurrente annullerebbe il primo (Task cancellation).
+        guard force || !isBooting else { return }
+        // Con force si aspetta il caricamento in corso per non sovrapporre richieste.
+        if force { while isBooting { try? await Task.sleep(nanoseconds: 50_000_000) } }
+        isBooting = true
         isLoading = true
         error = nil
-        defer { isLoading = false }
+        defer { isLoading = false; isBooting = false }
         await loadList(\.inventions, Invention.self, path: "/api/inventions")
         await loadList(\.patents, Patent.self, path: "/api/patents")
         await loadList(\.inventors, Inventor.self, path: "/api/inventors")
@@ -116,16 +125,15 @@ final class AppStore: ObservableObject {
         path: String
     ) async {
         do {
-            self[keyPath: keyPath] = try await client.fetch([T].self, path: path)
+            let items = try await client.fetch([T].self, path: path)
+            self[keyPath: keyPath] = items
         } catch let error as APIError {
-            if case .invalidData = error {
-                do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
-                catch { self.error = "\(path): \(error.localizedDescription)" }
-            } else {
-                self.error = "\(path): \(error.localizedDescription)"
-            }
+            // Un array che non si decodifica puo' essere una risposta paginata: riprova.
+            do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
+            catch { self.error = "\(path): \(error.localizedDescription)" }
         } catch {
-            self.error = "\(path): \(error.localizedDescription)"
+            // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
+            self.error = nil
         }
     }
 

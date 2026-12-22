@@ -51,7 +51,7 @@ struct InventionsListView: View {
         }
         .sheet(isPresented: $showCreate) { InventionFormView() }
         .task {
-            if store.inventions.isEmpty { await store.loadAll() }
+            if store.inventions.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -61,7 +61,7 @@ struct InventionsListView: View {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
             TextField("Cerca per titolo o settore…", text: $search).textFieldStyle(.roundedBorder)
             Spacer()
-            Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+            Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
                 .help("Aggiorna")
             if store.isAdmin {
                 Button { showCreate = true } label: { Label("Nuova invenzione", systemImage: "plus") }
@@ -90,7 +90,7 @@ struct PatentsListView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
                 TextField("Cerca per titolo o numero di deposito…", text: $search).textFieldStyle(.roundedBorder)
                 Spacer()
-                Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+                Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
                 if store.isAdmin {
                     Button { showCreate = true } label: { Label("Nuovo deposito", systemImage: "plus") }
                         .buttonStyle(.borderedProminent).tint(Theme.accent)
@@ -135,7 +135,7 @@ struct PatentsListView: View {
         }
         .sheet(isPresented: $showCreate) { PatentFormView() }
         .task {
-            if store.patents.isEmpty { await store.loadAll() }
+            if store.patents.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -161,7 +161,7 @@ struct InventorsListView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
                 TextField("Cerca per nome, cognome o struttura…", text: $search).textFieldStyle(.roundedBorder)
                 Spacer()
-                Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+                Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
             }
             .padding(.horizontal).padding(.vertical, 10)
 
@@ -199,7 +199,7 @@ struct InventorsListView: View {
             }
         }
         .task {
-            if store.inventors.isEmpty { await store.loadAll() }
+            if store.inventors.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -245,7 +245,7 @@ struct ApplicantsListView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
                 TextField("Cerca titolare…", text: $search).textFieldStyle(.roundedBorder)
                 Spacer()
-                Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+                Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
             }
             .padding(.horizontal).padding(.vertical, 10)
 
@@ -277,7 +277,7 @@ struct ApplicantsListView: View {
             }
         }
         .task {
-            if store.applicants.isEmpty { await store.loadAll() }
+            if store.applicants.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -300,7 +300,7 @@ struct FirmsListView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.gray)
                 TextField("Cerca studio…", text: $search).textFieldStyle(.roundedBorder)
                 Spacer()
-                Button { Task { await store.loadAll() } } label: { Image(systemName: "arrow.clockwise") }
+                Button { Task { await store.loadAll(force: true) } } label: { Image(systemName: "arrow.clockwise") }
             }
             .padding(.horizontal).padding(.vertical, 10)
 
@@ -332,7 +332,7 @@ struct FirmsListView: View {
             }
         }
         .task {
-            if store.firms.isEmpty { await store.loadAll() }
+            if store.firms.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -384,7 +384,7 @@ struct ConsultantsListView: View {
             }
         }
         .task {
-            if store.consultants.isEmpty { await store.loadAll() }
+            if store.consultants.isEmpty { await store.loadAll(force: true) }
             loaded = true
         }
     }
@@ -423,7 +423,7 @@ struct ScadenzeListView: View {
             }
         }
         .task {
-            if store.scadenze.isEmpty { await store.loadAll() }
+            if store.scadenze.isEmpty { await store.loadAll(force: true) }
         }
     }
 
