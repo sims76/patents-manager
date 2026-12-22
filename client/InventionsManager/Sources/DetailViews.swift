@@ -422,6 +422,8 @@ struct StatsView: View {
     private func loadStats() async {
         do {
             stats = try await APIClient.shared.fetch(PatentStat.self, path: "/api/stats/patents")
+        } catch is CancellationError {
+            // Cambio sezione durante il caricamento: nessun errore da mostrare.
         } catch {
             errorText = error.localizedDescription
         }
@@ -700,6 +702,8 @@ struct InventorStatsView: View {
     private func loadStats() async {
         do {
             stats = try await APIClient.shared.fetch(InventorStat.self, path: "/api/stats/inventors")
+        } catch is CancellationError {
+            // Cambio sezione durante il caricamento: nessun errore da mostrare.
         } catch {
             errorText = error.localizedDescription
         }

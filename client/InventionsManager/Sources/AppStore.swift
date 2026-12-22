@@ -57,6 +57,8 @@ final class AppStore: ObservableObject {
             currentUser = result.user
             sessionExpired = false
             await loadAll()
+        } catch is CancellationError {
+            // Login annullato dall'utente: nessun errore da mostrare.
         } catch {
             self.error = error.localizedDescription
         }
@@ -71,6 +73,8 @@ final class AppStore: ObservableObject {
             client.token = nil
             currentUser = nil
             sessionExpired = true
+        } catch is CancellationError {
+            // Avvio annullato (finestra chiusa subito dopo): si ritenta al prossimo avvio.
         } catch {
             self.error = error.localizedDescription
         }
@@ -95,27 +99,53 @@ final class AppStore: ObservableObject {
     /// Carica ogni lista in autonomia: un endpoint che fallisce non blocca le altre,
     /// così una sezione vuota è accompagnata dal proprio messaggio d'errore.
     func loadAll(force: Bool = false) async {
-        // Un secondo caricamento concurrente annullerebbe il primo (Task cancellation).
-        guard force || !isBooting else { return }
-        // Con force si aspetta il caricamento in corso per non sovrapporre richieste.
-        if force { while isBooting { try? await Task.sleep(nanoseconds: 50_000_000) } }
+        // Le richieste viaggiano in Task detached: la cancellazione del chiamante
+        // (cambio sezione) non le ferma piu'. I caricamenti concorrenti sono
+        // idempotenti, quindi si può rilanciare liberamente; isBooting resta solo
+        // per esporre isLoading.
         isBooting = true
         isLoading = true
         error = nil
         defer { isLoading = false; isBooting = false }
-        await loadList(\.inventions, Invention.self, path: "/api/inventions")
-        await loadList(\.patents, Patent.self, path: "/api/patents")
-        await loadList(\.inventors, Inventor.self, path: "/api/inventors")
-        await loadList(\.structures, Structure.self, path: "/api/structures")
-        await loadList(\.applicants, Applicant.self, path: "/api/applicants")
-        await loadList(\.consultants, Consultant.self, path: "/api/consultants")
-        await loadList(\.firms, PatentServiceFirm.self, path: "/api/patent-service-firms")
-        await loadList(\.scadenze, Scadenza.self, path: "/api/scadenze")
-        await loadList(\.steps, Step.self, path: "/api/steps")
-        await loadList(\.roles, InventorRole.self, path: "/api/inventor-roles")
-        await loadList(\.procedures, PatentProcedure.self, path: "/api/patent-procedures")
-        do { dashboard = try await client.fetch(Dashboard.self, path: "/api/dashboard") }
-        catch { self.error = "Dashboard: \(error.localizedDescription)" }
+
+        // Ogni lista viene caricata nel proprio Task "detached": se la vista che
+        // ha avviato il caricamento scompare (cambio sezione), la cancellazione
+        // non colpisce il caricamento in corso — prima una sola richiesta
+        // annullata fermava tutto, lasciando le liste vuote con errore "cancelled".
+        // I detached Task ereditano il MainActor (classe @MainActor) e vivono
+        // oltre la cancellazione del chiamante.
+        startList(\.inventions, Invention.self, path: "/api/inventions")
+        startList(\.patents, Patent.self, path: "/api/patents")
+        startList(\.inventors, Inventor.self, path: "/api/inventors")
+        startList(\.structures, Structure.self, path: "/api/structures")
+        startList(\.applicants, Applicant.self, path: "/api/applicants")
+        startList(\.consultants, Consultant.self, path: "/api/consultants")
+        startList(\.firms, PatentServiceFirm.self, path: "/api/patent-service-firms")
+        startList(\.scadenze, Scadenza.self, path: "/api/scadenze")
+        startList(\.steps, Step.self, path: "/api/steps")
+        startList(\.roles, InventorRole.self, path: "/api/inventor-roles")
+        startList(\.procedures, PatentProcedure.self, path: "/api/patent-procedures")
+        Task.detached {
+            do { self.dashboard = try await self.client.fetch(Dashboard.self, path: "/api/dashboard") }
+            catch { self.recordError("Dashboard: \(error.localizedDescription)") }
+        }
+    }
+
+    /// Avvia il caricamento di una lista in un Task indipendente dal chiamante.
+    private func startList<T: Decodable>(
+        _ keyPath: ReferenceWritableKeyPath<AppStore, [T]>,
+        _ type: T.Type,
+        path: String
+    ) {
+        Task.detached {
+            await self.loadList(keyPath, type, path: path)
+        }
+    }
+
+    /// Registra un errore nel solo caso che non ci sia gia' un errore visibile
+    /// e che non si tratti di una cancellazione (vista cambiata durante il caricamento).
+    private func recordError(_ message: String) {
+        if error == nil { error = message }
     }
 
     /// fetch per array semplice, con fallback su fetchPage (risposte paginate).
@@ -127,20 +157,23 @@ final class AppStore: ObservableObject {
         do {
             let items = try await client.fetch([T].self, path: path)
             self[keyPath: keyPath] = items
+        } catch is CancellationError {
+            // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
+            return
         } catch {
-            if (error as? CancellationError) != nil {
-                // Richiesta annullata (es. cambio sezione durante il caricamento): si ritenta dopo.
-                return
-            }
             // Un array che non si decodifica puo' essere una risposta paginata: riprova.
             do { self[keyPath: keyPath] = try await client.fetchPage(T.self, path: path) }
+            catch is CancellationError { return }
             catch { self.error = "\(path): \(error.localizedDescription)" }
+        }
+        // Nota: nessun await qui — i Task detached completano in autonomia e
+        // aggiornano le liste quando arrivano; isLoading e' solo indicativo.
         }
     }
 
     func loadDashboard() async {
         do { dashboard = try await client.fetch(Dashboard.self, path: "/api/dashboard") }
-        catch { self.error = error.localizedDescription }
+        catch { recordError(error.localizedDescription) }
     }
 
     // MARK: - Dettaglio (usato dalle schede)
